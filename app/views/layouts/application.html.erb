@@ -24,6 +24,39 @@
   </head>
 
   <body>
-    <%= yield %>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="<%= root_path %>" class="brand" aria-label="OF Live - Início">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <span class="brand-name">OF <span>Live</span></span>
+          <span class="brand-tag">Open Finance</span>
+        </a>
+        <nav class="topbar-nav">
+          <% if user_signed_in? %>
+            <%= link_to "Contas", root_path, class: "btn btn-ghost btn-sm" %>
+            <%= link_to "Visão agregada", overview_path, class: "btn btn-ghost btn-sm" %>
+            <span class="nav-user"><%= current_user.email %></span>
+            <%= button_to "Sair", destroy_user_session_path, method: :delete, class: "btn btn-ghost btn-sm" %>
+          <% else %>
+            <%= link_to "Entrar", new_user_session_path, class: "btn btn-ghost btn-sm" %>
+          <% end %>
+        </nav>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <% if notice.present? %>
+        <p class="flash flash-notice" role="status"><%= notice %></p>
+      <% end %>
+      <% if alert.present? %>
+        <p class="flash flash-alert" role="alert"><%= alert %></p>
+      <% end %>
+      <%= yield %>
+    </main>
   </body>
 </html>

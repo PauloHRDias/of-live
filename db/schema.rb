@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_21_012031) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_184244) do
   create_table "accounts", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "external_id"
@@ -24,6 +24,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_012031) do
     t.index ["user_id"], name: "index_accounts_on_user_id"
   end
 
+  create_table "cartaos", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "source", default: "manual", null: false
+    t.string "institution", null: false
+    t.string "brand"
+    t.integer "limit_cents", default: 0, null: false
+    t.integer "used_limit_cents", default: 0, null: false
+    t.integer "current_invoice_cents", default: 0, null: false
+    t.date "due_date"
+    t.integer "outstanding_balance_cents", default: 0, null: false
+    t.string "external_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_cartaos_on_external_id"
+    t.index ["user_id"], name: "index_cartaos_on_user_id"
+  end
+
   create_table "consents", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "external_id"
@@ -32,6 +49,55 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_012031) do
     t.datetime "updated_at", null: false
     t.index ["external_id"], name: "index_consents_on_external_id", unique: true
     t.index ["user_id"], name: "index_consents_on_user_id"
+  end
+
+  create_table "emprestimos", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "source", default: "manual", null: false
+    t.string "institution", null: false
+    t.string "modality"
+    t.integer "original_amount_cents", default: 0, null: false
+    t.integer "outstanding_balance_cents", default: 0, null: false
+    t.decimal "interest_rate", precision: 8, scale: 4
+    t.integer "installments_total"
+    t.integer "installments_paid"
+    t.date "next_due_date"
+    t.string "external_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_emprestimos_on_external_id"
+    t.index ["user_id"], name: "index_emprestimos_on_user_id"
+  end
+
+  create_table "investimentos", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "source", default: "manual", null: false
+    t.string "institution", null: false
+    t.string "kind"
+    t.string "name"
+    t.integer "current_value_cents", default: 0, null: false
+    t.string "external_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_investimentos_on_external_id"
+    t.index ["user_id"], name: "index_investimentos_on_user_id"
+  end
+
+  create_table "negativacoes", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "source", default: "manual", null: false
+    t.string "creditor", null: false
+    t.string "description"
+    t.integer "amount_cents", default: 0, null: false
+    t.string "status", default: "ativa", null: false
+    t.date "included_at"
+    t.date "resolved_at"
+    t.string "external_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["external_id"], name: "index_negativacoes_on_external_id"
+    t.index ["status"], name: "index_negativacoes_on_status"
+    t.index ["user_id"], name: "index_negativacoes_on_user_id"
   end
 
   create_table "transactions", force: :cascade do |t|
@@ -61,6 +127,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_012031) do
   end
 
   add_foreign_key "accounts", "users"
+  add_foreign_key "cartaos", "users"
   add_foreign_key "consents", "users"
+  add_foreign_key "emprestimos", "users"
+  add_foreign_key "investimentos", "users"
+  add_foreign_key "negativacoes", "users"
   add_foreign_key "transactions", "accounts"
 end

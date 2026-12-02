@@ -1,6 +1,13 @@
 <h1 class="accounts-title">Contas</h1>
 
 <div class="accounts-list" data-accounts-list>
+  <% if @accounts.empty? %>
+    <div class="account-card account-card-empty">
+      <h2 class="account-name">Nenhuma conta conectada</h2>
+      <p class="account-meta"><span>Open Finance</span></p>
+      <p class="empty-state-text">Quando houver contas sincronizadas, elas aparecerão aqui com saldo e últimas transações.</p>
+    </div>
+  <% end %>
   <% @accounts.each do |account| %>
     <div class="account-card" data-account-id="<%= account.id %>">
       <div class="account-head">

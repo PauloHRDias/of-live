@@ -1,0 +1,224 @@
+<div class="overview-header">
+  <div>
+    <h1 class="accounts-title">Visão agregada</h1>
+    <p class="overview-subtitle">Passivo, ativo e patrimônio líquido consolidados. Dados por importação/manual; Open Finance continua opcional para contas.</p>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <span class="kpi-label">Passivo total</span>
+    <span class="kpi-value kpi-danger"><%= money(@overview.passivo_total_cents) %></span>
+    <span class="kpi-meta">Negativações + empréstimos + cartões</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Ativo total</span>
+    <span class="kpi-value kpi-success"><%= money(@overview.ativo_total_cents) %></span>
+    <span class="kpi-meta">Investimentos + saldos em conta</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Patrimônio líquido</span>
+    <span class="kpi-value <%= @overview.patrimonio_liquido_cents >= 0 ? 'kpi-success' : 'kpi-danger' %>"><%= money(@overview.patrimonio_liquido_cents) %></span>
+    <span class="kpi-meta">Ativo − Passivo</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Negativações ativas</span>
+    <span class="kpi-value"><%= @overview.negativacoes.ativas.count %></span>
+    <span class="kpi-meta"><%= money(@overview.passivo_negativacoes_cents) %></span>
+  </div>
+</div>
+
+<% if @overview.alertas.any? %>
+  <section class="panel">
+    <h2 class="panel-title">Alertas</h2>
+    <ul class="alert-list">
+      <% @overview.alertas.each do |a| %>
+        <li class="alert-item alert-<%= a[:nivel] %>"><strong><%= a[:tipo].upcase %></strong> — <%= a[:mensagem] %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<section class="panel">
+  <h2 class="panel-title">Composição do passivo</h2>
+  <% dist = @overview.distribuicao_passivo %>
+  <% if dist.empty? %>
+    <p class="empty-state-text">Sem passivos cadastrados.</p>
+  <% else %>
+    <div class="dist-list">
+      <% total = dist.sum { |d| d[:value].to_i } %>
+      <% dist.each do |d| %>
+        <% pct = total > 0 ? (d[:value].to_f / total * 100).round(1) : 0 %>
+        <div class="dist-row">
+          <div class="dist-head"><span><%= d[:label] %></span><span><%= money(d[:value]) %> (<%= pct %>%)</span></div>
+          <div class="dist-bar"><div class="dist-fill" style="width:<%= pct %>%"></div></div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2 class="panel-title">Negativações (Serasa/Acerto)</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Credor</th><th>Fonte</th><th>Valor</th><th>Status</th><th>Inclusão</th><th></th></tr></thead>
+      <tbody>
+        <% @overview.negativacoes.each do |n| %>
+          <tr>
+            <td><%= n.creditor %><% if n.description.present? %><div class="muted"><%= n.description %></div><% end %></td>
+            <td><%= n.source %></td>
+            <td><%= money(n.amount_cents) %></td>
+            <td><span class="badge <%= n.status == 'ativa' ? 'badge-danger' : 'badge-ok' %>"><%= n.status %></span></td>
+            <td><%= n.included_at&.strftime("%d/%m/%Y") %></td>
+            <td><%= button_to "Remover", negativacao_path(n), method: :delete, class: "btn btn-ghost btn-sm", form: { data: { turbo_confirm: "Remover negativação?" } } %></td>
+          </tr>
+        <% end %>
+        <% if @overview.negativacoes.empty? %>
+          <tr><td colspan="6" class="muted">Nenhuma negativação cadastrada.</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <details class="add-form">
+    <summary>Adicionar negativação</summary>
+    <%= form_with model: @negativacao, url: negativacoes_path, class: "inline-form" do |f| %>
+      <div class="form-grid">
+        <label>Credor<%= f.text_field :creditor, required: true %></label>
+        <label>Fonte<%= f.select :source, Negativacao::SOURCES.map { |s| [s, s] } %></label>
+        <label>Valor (R$)<input name="negativacao[amount_reais]" type="number" step="0.01" min="0" required></label>
+        <label>Status<%= f.select :status, Negativacao::STATUSES.map { |s| [s, s] } %></label>
+        <label>Inclusão<%= f.date_field :included_at %></label>
+        <label>Descrição<%= f.text_field :description %></label>
+      </div>
+      <div class="actions"><%= f.submit "Salvar", class: "btn btn-primary" %></div>
+    <% end %>
+  </details>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2 class="panel-title">Empréstimos</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Instituição</th><th>Modalidade</th><th>Saldo devedor</th><th>Juros a.m.</th><th>Parcelas</th><th>Próx. venc.</th><th></th></tr></thead>
+      <tbody>
+        <% @overview.emprestimos.each do |e| %>
+          <tr>
+            <td><%= e.institution %><div class="muted"><%= e.source %></div></td>
+            <td><%= e.modality.presence || "—" %></td>
+            <td><%= money(e.outstanding_balance_cents) %></td>
+            <td><%= e.interest_rate ? "#{e.interest_rate}%" : "—" %></td>
+            <td><%= [e.installments_paid, e.installments_total].compact.join("/") %></td>
+            <td><%= e.next_due_date&.strftime("%d/%m/%Y") || "—" %></td>
+            <td><%= button_to "Remover", emprestimo_path(e), method: :delete, class: "btn btn-ghost btn-sm", form: { data: { turbo_confirm: "Remover empréstimo?" } } %></td>
+          </tr>
+        <% end %>
+        <% if @overview.emprestimos.empty? %>
+          <tr><td colspan="7" class="muted">Nenhum empréstimo cadastrado.</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <details class="add-form">
+    <summary>Adicionar empréstimo</summary>
+    <%= form_with model: @emprestimo, url: emprestimos_path, class: "inline-form" do |f| %>
+      <div class="form-grid">
+        <label>Instituição<%= f.text_field :institution, required: true %></label>
+        <label>Fonte<%= f.select :source, Emprestimo::SOURCES.map { |s| [s, s] } %></label>
+        <label>Modalidade<%= f.text_field :modality %></label>
+        <label>Valor original (R$)<input name="emprestimo[original_amount_reais]" type="number" step="0.01" min="0"></label>
+        <label>Saldo devedor (R$)<input name="emprestimo[outstanding_balance_reais]" type="number" step="0.01" min="0" required></label>
+        <label>Juros % a.m.<%= f.number_field :interest_rate, step: 0.01, min: 0 %></label>
+        <label>Parcelas pagas<%= f.number_field :installments_paid, min: 0 %></label>
+        <label>Parcelas total<%= f.number_field :installments_total, min: 0 %></label>
+        <label>Próx. vencimento<%= f.date_field :next_due_date %></label>
+      </div>
+      <div class="actions"><%= f.submit "Salvar", class: "btn btn-primary" %></div>
+    <% end %>
+  </details>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2 class="panel-title">Cartões</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Instituição</th><th>Bandeira</th><th>Limite</th><th>Usado</th><th>Fatura</th><th>Vencimento</th><th></th></tr></thead>
+      <tbody>
+        <% @overview.cartaos.each do |c| %>
+          <tr>
+            <td><%= c.institution %><div class="muted"><%= c.source %></div></td>
+            <td><%= c.brand.presence || "—" %></td>
+            <td><%= money(c.limit_cents) %></td>
+            <td><%= money(c.used_limit_cents) %></td>
+            <td><%= money(c.current_invoice_cents) %></td>
+            <td><%= c.due_date&.strftime("%d/%m/%Y") || "—" %></td>
+            <td><%= button_to "Remover", cartao_path(c), method: :delete, class: "btn btn-ghost btn-sm", form: { data: { turbo_confirm: "Remover cartão?" } } %></td>
+          </tr>
+        <% end %>
+        <% if @overview.cartaos.empty? %>
+          <tr><td colspan="7" class="muted">Nenhum cartão cadastrado.</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <details class="add-form">
+    <summary>Adicionar cartão</summary>
+    <%= form_with model: @cartao, url: cartaos_path, class: "inline-form" do |f| %>
+      <div class="form-grid">
+        <label>Instituição<%= f.text_field :institution, required: true %></label>
+        <label>Fonte<%= f.select :source, Cartao::SOURCES.map { |s| [s, s] } %></label>
+        <label>Bandeira<%= f.text_field :brand %></label>
+        <label>Limite (R$)<input name="cartao[limit_reais]" type="number" step="0.01" min="0"></label>
+        <label>Usado (R$)<input name="cartao[used_limit_reais]" type="number" step="0.01" min="0"></label>
+        <label>Fatura atual (R$)<input name="cartao[current_invoice_reais]" type="number" step="0.01" min="0"></label>
+        <label>Saldo devedor (R$)<input name="cartao[outstanding_balance_reais]" type="number" step="0.01" min="0"></label>
+        <label>Vencimento<%= f.date_field :due_date %></label>
+      </div>
+      <div class="actions"><%= f.submit "Salvar", class: "btn btn-primary" %></div>
+    <% end %>
+  </details>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2 class="panel-title">Investimentos / Ativos</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Instituição</th><th>Tipo</th><th>Nome</th><th>Valor atual</th><th></th></tr></thead>
+      <tbody>
+        <% @overview.investimentos.each do |i| %>
+          <tr>
+            <td><%= i.institution %><div class="muted"><%= i.source %></div></td>
+            <td><%= i.kind.presence || "—" %></td>
+            <td><%= i.name.presence || "—" %></td>
+            <td><%= money(i.current_value_cents) %></td>
+            <td><%= button_to "Remover", investimento_path(i), method: :delete, class: "btn btn-ghost btn-sm", form: { data: { turbo_confirm: "Remover investimento?" } } %></td>
+          </tr>
+        <% end %>
+        <% if @overview.investimentos.empty? %>
+          <tr><td colspan="5" class="muted">Nenhum investimento cadastrado.</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:.5rem">Saldos de contas Open Finance também entram no ativo total: <strong><%= money(@overview.ativo_contas_cents) %></strong>.</p>
+  <details class="add-form">
+    <summary>Adicionar investimento</summary>
+    <%= form_with model: @investimento, url: investimentos_path, class: "inline-form" do |f| %>
+      <div class="form-grid">
+        <label>Instituição<%= f.text_field :institution, required: true %></label>
+        <label>Fonte<%= f.select :source, Investimento::SOURCES.map { |s| [s, s] } %></label>
+        <label>Tipo<%= f.text_field :kind, placeholder: "CDB, Tesouro, Ação..." %></label>
+        <label>Nome<%= f.text_field :name %></label>
+        <label>Valor atual (R$)<input name="investimento[current_value_reais]" type="number" step="0.01" min="0" required></label>
+      </div>
+      <div class="actions"><%= f.submit "Salvar", class: "btn btn-primary" %></div>
+    <% end %>
+  </details>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">Como importo sem API</h2>
+  <p class="muted">Sem acesso às APIs pagas da Serasa/Acerto, uso esta tela para cadastrar meus dados manualmente. Quando eu souber quais formatos meus sites exportam (CSV/Excel/PDF), adiciono um adaptador de importação por fonte. O Open Finance continua opcional via <code>OPEN_FINANCE_API_BASE_URL</code> + token.</p>
+</section>
